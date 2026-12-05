@@ -31,10 +31,6 @@
       "http": {
         "all": false,
         "request": true
-      },
-      "websocket": {
-        "all": false,
-        "connect": true
       }
     },
     "bundle": {
