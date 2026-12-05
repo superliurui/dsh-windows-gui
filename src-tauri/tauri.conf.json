@@ -1,14 +1,22 @@
 {
-  "productName": "DSH Windows GUI",
-  "version": "0.1.0",
-  "identifier": "com.dsh.gui",
   "build": {
     "devPath": "../src/index.html",
     "distDir": "../src",
     "beforeDevCommand": "",
     "beforeBuildCommand": ""
   },
-  "app": {
+  "tauri": {
+    "productName": "DSH Windows GUI",
+    "version": "0.1.0",
+    "identifier": "com.dsh.gui",
+    "allowlist": {
+      "all": true
+    },
+    "bundle": {
+      "active": true,
+      "targets": "all",
+      "icon": []
+    },
     "windows": [
       {
         "title": "DSH Windows GUI",
@@ -21,11 +29,6 @@
     ],
     "security": {
       "csp": null
-    }
-  },
-  "tauri": {
-    "allowlist": {
-      "all": true
     }
   }
 }
