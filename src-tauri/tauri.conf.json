@@ -12,7 +12,30 @@
   },
   "tauri": {
     "allowlist": {
-      "all": true
+      "shell": {
+        "all": false,
+        "execute": true,
+        "sidecar": true,
+        "open": true
+      },
+      "dialog": {
+        "all": false,
+        "open": true,
+        "save": true
+      },
+      "fs": {
+        "all": false,
+        "readFile": true,
+        "writeFile": true
+      },
+      "http": {
+        "all": false,
+        "request": true
+      },
+      "websocket": {
+        "all": false,
+        "connect": true
+      }
     },
     "bundle": {
       "active": true,
