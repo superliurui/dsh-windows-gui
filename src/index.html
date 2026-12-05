@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DSH Windows GUI</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, Segoe UI, Microsoft YaHei, sans-serif; margin: 0; padding: 24px; background: #f8fafc; color: #0f172a; }
+  .card { background: white; padding: 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); max-width: 1000px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 0 16px; display: flex; align-items: center; gap: 10px; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: #e0f2fe; color: #0369a1; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+  label { display: block; font-size: 12px; color: #64748b; margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+  input, textarea, select { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; margin-bottom: 12px; font-family: inherit; background: #ffffff; }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: #0ea5e9; }
+  button { padding: 10px 18px; border: none; border-radius: 8px; background: #0ea5e9; color: white; font-size: 14px; cursor: pointer; font-weight: 500; }
+  button:hover { background: #0284c7; }
+  button.secondary { background: #f1f5f9; color: #334155; }
+  button.secondary:hover { background: #e2e8f0; }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
+  .row { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .status { font-size: 13px; margin-top: 6px; }
+  .ok { color: #059669; } .err { color: #dc2626; }
+  pre { background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; overflow: auto; max-height: 420px; font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-all; }
+  .small { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+  .flex2 > div { flex: 1; min-width: 200px; }
+  @media (max-width: 640px) { .row { flex-direction: column; align-items: stretch; } button.secondary { margin-left: 0; margin-top: 8px; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>DSH Windows GUI <span class="badge">Tauri · WSL · 轻量</span></h1>
+
+  <!-- 连接区 -->
+  <div class="row">
+    <label>DSH 认证 URL（带 ?token=）</label>
+    <input id="url" type="text" placeholder="http://localhost:3080/?token=abc..." />
+    <button onclick="connectManual()">手动连接</button>
+    <button class="secondary" onclick="autoConnect()">自动连接 WSL</button>
+  </div>
+  <div id="status" class="status">未连接</div>
+  <div class="small">提示：在 WSL 中启动 `dsh --profile web --port 3080 --no-open`，复制打印的完整 URL（含 token）粘贴到这里；或点击“自动连接 WSL”由程序自动提取。</div>
+
+  <!-- RPC 调用区 -->
+  <div class="row flex2" style="margin-top: 22px;">
+    <div>
+      <label>Namespace</label>
+      <input id="ns" value="goals" style="width: 100%" />
+    </div>
+    <div>
+      <label>Method</label>
+      <input id="method" value="create" style="width: 100%" />
+    </div>
+    <button class="secondary" onclick="callRpc()">调用 RPC</button>
+  </div>
+
+  <label style="margin-top: 16px;">Args (JSON)</label>
+  <textarea id="args" rows="4">{"request": {"objective": "你好，DSH"}}</textarea>
+
+  <div class="row" style="margin-top: 14px;">
+    <label>返回结果</label>
+  </div>
+  <pre id="output">等待操作...</pre>
+</div>
+
+<script type="module">
+  // Tauri v1 调用方式：通过 window.__TAURI__ 调用后端命令
+  async function invoke(cmd, args) {
+    if (window.__TAURI__ && window.__TAURI__.invoke) {
+      return await window.__TAURI__.invoke(cmd, args);
+    }
+    // 如果不在 Tauri 容器内（直接用浏览器打开 index.html），给出明确提示
+    throw new Error("当前不在 Tauri 容器内运行。请在 Windows 上执行 `cargo tauri dev` 或构建 `.exe` 后打开。");
+  }
+
+  async function setStatus(ok, msg) {
+    const el = document.getElementById('status');
+    el.textContent = (ok ? '✅ ' : '❌ ') + msg;
+    el.className = 'status ' + (ok ? 'ok' : 'err');
+  }
+
+  async function connectManual() {
+    const url = document.getElementById('url').value.trim();
+    if (!url) return alert('请输入 DSH URL');
+    const btn = event.target;
+    btn.disabled = true;
+    btn.textContent = '连接中...';
+    try {
+      const res = await invoke('connect_dsh', { url });
+      setStatus(res.ok, res.message);
+    } catch (e) {
+      setStatus(false, '连接失败: ' + e.message);
+      alert('连接失败: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '手动连接';
+    }
+  }
+
+  async function autoConnect() {
+    const btn = event.target;
+    btn.disabled = true;
+    btn.textContent = '连接中...';
+    try {
+      const res = await invoke('auto_connect_wsl', {});
+      document.getElementById('url').value = res.message.replace('自动连接成功: ', '');
+      setStatus(res.ok, res.message);
+    } catch (e) {
+      setStatus(false, '自动连接失败: ' + e.message);
+      alert('自动连接失败: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '自动连接 WSL';
+    }
+  }
+
+  async function callRpc() {
+    const ns = document.getElementById('ns').value.trim();
+    const method = document.getElementById('method').value.trim();
+    let args;
+    try { args = JSON.parse(document.getElementById('args').value); }
+    catch (e) { return alert('Args JSON 格式错误: ' + e.message); }
+    try {
+      const res = await invoke('rpc_call', { namespace: ns, method, args: JSON.stringify(args) });
+      document.getElementById('output').textContent = JSON.stringify(res, null, 2);
+    } catch (e) {
+      alert('RPC 失败: ' + e.message);
+    }
+  }
+</script>
+</body>
+</html>

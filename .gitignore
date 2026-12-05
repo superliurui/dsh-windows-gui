@@ -1,0 +1,23 @@
+# Rust / Tauri
+/target/
+/src-tauri/target/
+/src-tauri/gen/
+*.rs.bak
+
+# Tauri dev
+.tauri/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
