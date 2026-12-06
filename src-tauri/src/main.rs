@@ -1,9 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::process::Command;
-use tauri::{
-    AppHandle, CustomMenuItem, Manager, RunEvent, SystemTray, SystemTrayEvent, SystemTrayMenu,
-};
+use tauri::{AppHandle, Manager, RunEvent};
 
 const WSL_DISTRO: &str = "Ubuntu-24.04";
 const WSL_SCRIPT: &str = "/usr/local/bin/dsh-web-url.sh";
@@ -72,39 +70,23 @@ fn navigate_to_dsh(app: &AppHandle, url: &str) {
     }
 }
 
-/// 完全重启 WSL 中的 DSH（停止 → 重新启动 → 重新导航窗口）。
-fn restart_dsh(app: &AppHandle) {
-    stop_dsh(WSL_DISTRO);
-    std::thread::sleep(std::time::Duration::from_millis(500));
-    match fetch_wsl_dsh_url(WSL_DISTRO, WSL_PORT) {
-        Ok(url) => navigate_to_dsh(app, &url),
-        Err(e) => eprintln!("[dsh-gui] 重启后获取 DSH URL 失败: {}", e),
-    }
+/// 前端命令：完全重启 WSL 中的 DSH（停止 → 重新启动 → 重新导航窗口）。
+#[tauri::command]
+fn restart_dsh(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn(move || {
+        stop_dsh(WSL_DISTRO);
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        match fetch_wsl_dsh_url(WSL_DISTRO, WSL_PORT) {
+            Ok(url) => navigate_to_dsh(&app, &url),
+            Err(e) => eprintln!("[dsh-gui] 重启后获取 DSH URL 失败: {}", e),
+        }
+    });
+    Ok(())
 }
 
 fn main() {
-    // 系统托盘菜单
-    let restart = CustomMenuItem::new("restart", "重启 DSH");
-    let quit = CustomMenuItem::new("quit", "退出");
-    let tray_menu = SystemTrayMenu::new().add_item(restart).add_item(quit);
-    let tray = SystemTray::new().with_menu(tray_menu);
-
     tauri::Builder::default()
-        .system_tray(tray)
-        .on_system_tray_event(|app, event| match event {
-            SystemTrayEvent::MenuItemClick { id, .. } => match id.as_str() {
-                "restart" => {
-                    let handle = app.handle().clone();
-                    tauri::async_runtime::spawn(move || restart_dsh(&handle));
-                }
-                "quit" => {
-                    stop_dsh(WSL_DISTRO);
-                    app.exit(0);
-                }
-                _ => {}
-            },
-            _ => {}
-        })
+        .invoke_handler(tauri::generate_handler![restart_dsh])
         .setup(|app| {
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(move || {
@@ -119,6 +101,7 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
         .run(|_app_handle, event| {
+            // 退出时关闭 WSL DSH
             if let RunEvent::Exit = event {
                 stop_dsh(WSL_DISTRO);
             }
