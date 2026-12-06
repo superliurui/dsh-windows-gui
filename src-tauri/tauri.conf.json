@@ -13,18 +13,5 @@
     "active": true,
     "targets": "all",
     "icon": []
-  },
-  "windows": [
-    {
-      "title": "DSH Windows GUI",
-      "width": 1200,
-      "height": 800,
-      "resizable": true,
-      "minWidth": 800,
-      "minHeight": 600
-    }
-  ],
-  "security": {
-    "csp": null
   }
 }
