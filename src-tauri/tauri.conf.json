@@ -13,7 +13,7 @@
   "tauri": {
     "bundle": {
       "active": true,
-      "targets": "all",
+      "targets": ["nsis", "msi"],
       "identifier": "com.dsh.gui",
       "icon": [
         "icons/icon.ico",

@@ -35,6 +35,7 @@ jobs:
           name: dsh-windows-gui
           path: |
             src-tauri/target/release/dsh-windows-gui.exe
+            src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/msi/*.msi
           retention-days: 7
 
@@ -59,4 +60,5 @@ jobs:
             3. 在界面内调用 DSH RPC 接口
           files: |
             src-tauri/target/release/dsh-windows-gui.exe
+            src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/msi/*.msi
