@@ -85,3 +85,26 @@ fn restart_dsh(app: tauri::AppHandle) -> Result<(), String> {
     });
     Ok(())
 }
+
+fn main() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![restart_dsh])
+        .setup(|app| {
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                std::thread::sleep(std::time::Duration::from_millis(800));
+                match fetch_wsl_dsh_url(WSL_DISTRO, WSL_PORT) {
+                    Ok(url) => navigate_to_dsh(&handle, &url),
+                    Err(e) => eprintln!("[dsh-gui] 自动获取 DSH URL 失败: {}", e),
+                }
+            });
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|_app_handle, event| {
+            if let RunEvent::Exit = event {
+                stop_dsh(WSL_DISTRO);
+            }
+        });
+}
