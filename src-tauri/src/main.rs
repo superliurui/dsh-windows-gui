@@ -1,10 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::process::Command;
-use tauri::{
-    AppHandle, Manager, Menu, MenuItem, RunEvent, SystemTray, SystemTrayEvent, SystemTrayMenu,
-    SystemTrayMenuItem,
-};
+use tauri::{AppHandle, Manager, RunEvent};
 
 const WSL_DISTRO: &str = "Ubuntu-24.04"; // 你的 WSL 发行版名
 const WSL_SCRIPT: &str = "/usr/local/bin/dsh-web-url.sh"; // WSL 侧 token 提取脚本
@@ -93,39 +90,8 @@ fn restart_dsh(app: AppHandle) -> Result<(), String> {
 }
 
 fn main() {
-    // 托盘菜单：重启 DSH / 退出
-    let restart_item = MenuItem::with_id("restart", "重启 DSH", true, None::<&str>).unwrap();
-    let quit_item = MenuItem::with_id("quit", "退出", true, None::<&str>).unwrap();
-    let tray_menu = SystemTrayMenu::new()
-        .add_item(restart_item)
-        .add_native_item(SystemTrayMenuItem::Separator)
-        .add_item(quit_item);
-    let tray = SystemTray::new().with_menu(tray_menu);
-
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![restart_dsh])
-        .system_tray(tray)
-        .on_system_tray_event(|app, event| match event {
-            SystemTrayEvent::MenuItemClick { id, .. } => match id.as_str() {
-                "restart" => {
-                    let handle = app.handle().clone();
-                    tauri::async_runtime::spawn(async move {
-                        stop_dsh(WSL_DISTRO);
-                        std::thread::sleep(std::time::Duration::from_millis(500));
-                        match fetch_wsl_dsh_url(WSL_DISTRO, WSL_PORT) {
-                            Ok(url) => navigate_to_dsh(&handle, &url),
-                            Err(e) => eprintln!("[dsh-gui] 重启后获取 DSH URL 失败: {}", e),
-                        }
-                    });
-                }
-                "quit" => {
-                    stop_dsh(WSL_DISTRO);
-                    app.exit(0);
-                }
-                _ => {}
-            },
-            _ => {}
-        })
         .setup(|app| {
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {

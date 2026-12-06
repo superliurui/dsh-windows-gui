@@ -13,7 +13,11 @@
   p.desc { font-size: 14px; color: #94a3b8; margin: 0 0 16px; line-height: 1.6; }
   .spinner { display: inline-block; width: 36px; height: 36px; border: 4px solid #334155; border-top-color: #0ea5e9; border-radius: 50%; animation: spin 1s linear infinite; margin: 8px 0; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  button { padding: 12px 22px; border: none; border-radius: 8px; background: #0ea5e9; color: white; font-size: 15px; cursor: pointer; font-weight: 600; margin-top: 18px; }
+  button:hover { background: #0284c7; }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
   .small { font-size: 12px; color: #64748b; margin-top: 16px; line-height: 1.6; }
+  .err { color: #f87171; font-size: 13px; margin-top: 12px; line-height: 1.5; }
 </style>
 </head>
 <body>
@@ -22,13 +26,46 @@
   <h1>DSH Windows GUI</h1>
   <p class="desc">正在从 WSL 启动 DeepSeek Harness 并加载 Web 界面…</p>
   <div class="spinner"></div>
+  <div id="err" class="err"></div>
+  <button id="restart" onclick="restartDsh()" style="display:none">完全重启 DSH</button>
   <div class="small">
     程序会自动在 WSL 中启动 DSH、提取带 <code>?token=</code> 的 URL，<br>
     并在本窗口内嵌显示其 Web 界面（替代浏览器）。<br>
-    若长时间停留在此页，请确认：<br>
-    · WSL 已安装 DSH<br>
-    · <code>/usr/local/bin/dsh-web-url.sh</code> 可正常运行
+    若长时间停留在此页，点击上方按钮完全重启 DSH，或：<br>
+    · 关闭本程序（退出时会自动停止 WSL 中的 DSH）<br>
+    · 检查 <code>/usr/local/bin/dsh-web-url.sh</code> 是否可运行
   </div>
 </div>
+
+<script type="module">
+  // 等待窗口加载完成，若 6 秒后仍停留在此页则显示重启按钮
+  setTimeout(() => {
+    const btn = document.getElementById('restart');
+    const err = document.getElementById('err');
+    if (document.visibilityState === 'visible') {
+      btn.style.display = 'inline-block';
+      err.textContent = 'DSH 界面未能加载，可尝试完全重启。';
+    }
+  }, 6000);
+
+  async function restartDsh() {
+    const btn = document.getElementById('restart');
+    const err = document.getElementById('err');
+    btn.disabled = true;
+    err.textContent = '正在重启 DSH…';
+    try {
+      if (window.__TAURI__ && window.__TAURI__.invoke) {
+        await window.__TAURI__.invoke('restart_dsh', {});
+        err.textContent = '已重启，正在加载 DSH 界面…';
+      } else {
+        err.textContent = '无法调用 Tauri（不在应用容器内）。请关闭后重新打开本程序。';
+        btn.disabled = false;
+      }
+    } catch (e) {
+      err.textContent = '重启失败：' + e.message;
+      btn.disabled = false;
+    }
+  }
+</script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/1",
+  "withGlobalTauri": true,
   "build": {
     "devPath": "../src/index.html",
     "distDir": "../src",
