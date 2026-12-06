@@ -68,29 +68,29 @@ fn main() {
                     }
                 };
 
-                if let Some(win) = handle.get_webview_window("main") {
-                    let parsed: url::Url = match url.parse() {
-                        Ok(u) => u,
-                        Err(e) => {
-                            eprintln!("[dsh-gui] URL 解析失败: {} ({})", e, url);
-                            return;
-                        }
-                    };
-
-                    // 第一步：导航到带 token 的完整 URL，
+                if let Some(win) = handle.get_window("main") {
+                    // 第一步：用 JS 导航到带 token 的完整 URL。
                     // WebView2 跟随 DSH 的 303 重定向并保存 Set-Cookie（与浏览器一致）。
-                    let _ = win.navigate(parsed);
+                    let nav = format!(
+                        "window.location.href = {};",
+                        serde_json::json!(url)
+                    );
+                    let _ = win.eval(&nav);
 
                     // 第二步：等 cookie 建立后，导航到干净根路径，DSH 应放行。
                     std::thread::sleep(std::time::Duration::from_secs(3));
-                    let clean = url::Url::parse(&format!(
-                        "{}://{}:{}",
-                        parsed.scheme(),
-                        parsed.host_str().unwrap_or("localhost"),
-                        parsed.port_or_known_default().unwrap_or(80)
-                    ));
-                    if let Ok(c) = clean {
-                        let _ = win.navigate(c);
+                    if let Ok(parsed) = url::Url::parse(&url) {
+                        let clean = format!(
+                            "{}://{}:{}",
+                            parsed.scheme(),
+                            parsed.host_str().unwrap_or("localhost"),
+                            parsed.port_or_known_default().unwrap_or(80)
+                        );
+                        let nav2 = format!(
+                            "window.location.href = {};",
+                            serde_json::json!(clean)
+                        );
+                        let _ = win.eval(&nav2);
                     }
                 }
             });
