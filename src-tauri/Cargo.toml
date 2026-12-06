@@ -3,6 +3,9 @@ name = "dsh-windows-gui"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
 [dependencies]
 tauri = { version = "1.6", features = ["api-all"] }
 serde = { version = "1.0", features = ["derive"] }
