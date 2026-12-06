@@ -1,10 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::process::Command;
-use tauri::{
-    AppHandle, CustomMenuItem, Manager, RunEvent, SystemTray, SystemTrayEvent, SystemTrayMenu,
-    SystemTrayMenuItem,
-};
+use tauri::{AppHandle, Manager, RunEvent};
 
 const WSL_DISTRO: &str = "Ubuntu-24.04";
 const WSL_SCRIPT: &str = "/usr/local/bin/dsh-web-url.sh";
@@ -57,7 +54,7 @@ fn fetch_wsl_dsh_url(distro: &str, port: u16) -> Result<String, String> {
 }
 
 /// 导航主窗口到 DSH Web UI（两步：先带 token URL 建 Cookie，再导航干净根路径）。
-fn navigate_to_dsh(app: &AppHandle, url: &str) {
+fn navigate_to_dsh(app: &tauri::AppHandle, url: &str) {
     if let Some(win) = app.get_window("main") {
         // 第一步：带 token URL
         let nav = format!("window.location.href = {};", serde_json::json!(url));
@@ -79,7 +76,7 @@ fn navigate_to_dsh(app: &AppHandle, url: &str) {
 }
 
 /// 完全重启 WSL 中的 DSH（停止 -> 重新启动 -> 重新导航窗口）。
-fn restart_dsh(app: &AppHandle) {
+fn restart_dsh(app: &tauri::AppHandle) {
     stop_dsh(WSL_DISTRO);
     std::thread::sleep(std::time::Duration::from_millis(500));
     match fetch_wsl_dsh_url(WSL_DISTRO, WSL_PORT) {
@@ -89,37 +86,22 @@ fn restart_dsh(app: &AppHandle) {
 }
 
 /// 完全退出：停止 DSH 并退出应用
-fn quit_app(app: &AppHandle) {
+fn quit_app(app: &tauri::AppHandle) {
     stop_dsh(WSL_DISTRO);
     app.exit(0);
 }
 
+/// 前端命令：完全重启 WSL 中的 DSH（停止 -> 重新启动 -> 重新导航窗口）。
+#[tauri::command]
+fn restart_dsh(app: tauri::AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn(async move {
+        restart_dsh(&app);
+    });
+    Ok(())
+}
+
 fn main() {
-    // 系统托盘菜单：重启 DSH / 退出
-    let restart_item = CustomMenuItem::new("restart", "重启 DSH");
-    let quit_item = CustomMenuItem::new("quit", "退出");
-    let tray_menu = SystemTrayMenu::new()
-        .add_item(restart_item)
-        .add_native_item(SystemTrayMenuItem::Separator)
-        .add_item(quit_item);
-
-    let tray = SystemTray::new().with_menu(tray_menu);
-
     tauri::Builder::default()
-        .system_tray(tray)
-        .on_system_tray_event(|app, event| match event {
-            SystemTrayEvent::MenuItemClick { id, .. } => match id.as_str() {
-                "restart" => {
-                    let handle = app.handle().clone();
-                    tauri::async_runtime::spawn(move || restart_dsh(&handle));
-                }
-                "quit" => {
-                    quit_app(&app);
-                }
-                _ => {}
-            },
-            _ => {}
-        })
         .invoke_handler(tauri::generate_handler![restart_dsh])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -142,39 +124,10 @@ fn main() {
         });
 }
 
-/// 导航主窗口到 DSH Web UI（两步：先带 token URL 建 Cookie，再导航干净根路径）。
-fn navigate_to_dsh(app: &AppHandle, url: &str) {
-    if let Some(win) = app.get_window("main") {
-        // 第一步：带 token URL
-        let nav = format!("window.location.href = {};", serde_json::json!(url));
-        let _ = win.eval(&nav);
-
-        // 第二步：等 cookie 建立后，导航到干净根路径
-        std::thread::sleep(std::time::Duration::from_secs(3));
-        if let Ok(parsed) = url::Url::parse(url) {
-            let clean = format!(
-                "{}://{}:{}",
-                parsed.scheme(),
-                parsed.host_str().unwrap_or("localhost"),
-                parsed.port_or_known_default().unwrap_or(80)
-            );
-            let nav2 = format!("window.location.href = {};", serde_json::json!(clean));
-            let _ = win.eval(&nav2);
-        }
-    }
-}
-
-/// 前端命令：完全重启 WSL 中的 DSH（停止 -> 重新启动 -> 重新导航窗口）。
-#[tauri::command]
-fn restart_dsh(app: AppHandle) -> Result<(), String> {
-    tauri::async_runtime::spawn(move || restart_dsh(&app));
-    Ok(())
-}
-
 /// 在 WSL 中停止 DSH Web 进程。
 fn stop_dsh(distro: &str) {
     let _ = Command::new("wsl.exe")
-        .args(["-d", distro, "-e", "bash", "-lc", "pkill -f 'dsh --profile web' || true"])
+        .args(["-d", WSL_DISTRO, "-e", "bash", "-lc", "pkill -f 'dsh --profile web' || true"])
         .output();
 }
 
@@ -218,7 +171,7 @@ fn fetch_wsl_dsh_url(distro: &str, port: u16) -> Result<String, String> {
 }
 
 /// 导航主窗口到 DSH Web UI（两步：先带 token URL 建 Cookie，再导航干净根路径）。
-fn navigate_to_dsh(app: &AppHandle, url: &str) {
+fn navigate_to_dsh(app: &tauri::AppHandle, url: &str) {
     if let Some(win) = app.get_window("main") {
         // 第一步：带 token URL
         let nav = format!("window.location.href = {};", serde_json::json!(url));
@@ -241,37 +194,15 @@ fn navigate_to_dsh(app: &AppHandle, url: &str) {
 
 /// 前端命令：完全重启 WSL 中的 DSH（停止 -> 重新启动 -> 重新导航窗口）。
 #[tauri::command]
-fn restart_dsh(app: AppHandle) -> Result<(), String> {
-    tauri::async_runtime::spawn(move || restart_dsh(&app));
+fn restart_dsh(app: tauri::AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn(async move {
+        restart_dsh(&app);
+    });
     Ok(())
 }
 
 fn main() {
-    // 系统托盘菜单：重启 DSH / 退出
-    let restart_item = CustomMenuItem::new("restart", "重启 DSH");
-    let quit_item = CustomMenuItem::new("quit", "退出");
-    let tray_menu = SystemTrayMenu::new()
-        .add_item(restart_item)
-        .add_native_item(SystemTrayMenuItem::Separator)
-        .add_item(quit_item);
-
-    let tray = SystemTray::new().with_menu(tray_menu);
-
     tauri::Builder::default()
-        .system_tray(tray)
-        .on_system_tray_event(|app, event| match event {
-            SystemTrayEvent::MenuItemClick { id, .. } => match id.as_str() {
-                "restart" => {
-                    let handle = app.handle().clone();
-                    tauri::async_runtime::spawn(move || restart_dsh(&handle));
-                }
-                "quit" => {
-                    quit_app(&app);
-                }
-                _ => {}
-            },
-            _ => {}
-        })
         .invoke_handler(tauri::generate_handler![restart_dsh])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -293,3 +224,10 @@ fn main() {
             }
         });
 }
+
+const WSL_DISTRO: &str = "Ubuntu-24.04";
+const WSL_SCRIPT: &str = "/usr/local/bin/dsh-web-url.sh";
+const WSL_PORT: u16 = 3080;
+
+use std::process::Command;
+use tauri::{AppHandle, Manager, RunEvent};
