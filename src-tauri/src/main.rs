@@ -68,7 +68,7 @@ fn main() {
                     }
                 };
 
-                if let Some(win) = handle.get_window("main") {
+                if let Some(win) = handle.get_webview_window("main") {
                     let parsed: url::Url = match url.parse() {
                         Ok(u) => u,
                         Err(e) => {
