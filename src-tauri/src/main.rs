@@ -73,7 +73,7 @@ fn navigate_to_dsh(app: &AppHandle, url: &str) {
 /// 前端命令：完全重启 WSL 中的 DSH（停止 → 重新启动 → 重新导航窗口）。
 #[tauri::command]
 fn restart_dsh(app: AppHandle) -> Result<(), String> {
-    tauri::async_runtime::spawn(move || {
+    tauri::async_runtime::spawn(async move {
         stop_dsh(WSL_DISTRO);
         std::thread::sleep(std::time::Duration::from_millis(500));
         match fetch_wsl_dsh_url(WSL_DISTRO, WSL_PORT) {
@@ -89,7 +89,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![restart_dsh])
         .setup(|app| {
             let handle = app.handle().clone();
-            tauri::async_runtime::spawn(move || {
+            tauri::async_runtime::spawn(async move {
                 std::thread::sleep(std::time::Duration::from_millis(800));
                 match fetch_wsl_dsh_url(WSL_DISTRO, WSL_PORT) {
                     Ok(url) => navigate_to_dsh(&handle, &url),
