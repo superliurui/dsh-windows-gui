@@ -34,7 +34,7 @@ jobs:
         with:
           name: dsh-windows-gui
           path: |
-            src-tauri/target/release/dsh-windows-gui.exe
+            src-tauri/target/release/*.exe
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/msi/*.msi
           retention-days: 7
@@ -51,14 +51,15 @@ jobs:
             自动构建的 Windows 客户端，用于连接 WSL 中的 DSH Web 后端。
 
             ### 资源文件
-            - `dsh-windows-gui.exe` — 免安装可执行程序
-            - `.msi` — Windows 安装包
+            - `dsh-windows-gui.exe` — **单文件原生免安装版**（推荐，双击即用，无需安装）
+            - `DSH.Windows.GUI_x64-setup.exe` — NSIS 安装器
+            - `.msi` — MSI 安装包
 
             ### 使用方法
-            1. 在 WSL 中启动 DSH：`dsh --profile web --port 3080 --no-open`
-            2. 运行 `.exe`，程序会自动从 WSL 提取带 `?token=` 的 URL 并连接
-            3. 在界面内调用 DSH RPC 接口
+            1. 运行单文件 `dsh-windows-gui.exe`（需系统已装 WebView2）。
+            2. 程序**自动**在 WSL 中启动 DSH 并提取带 `?token=` 的 URL 完成连接（无需手动复制）。
+            3. 在界面内调用 DSH RPC 接口。
           files: |
-            src-tauri/target/release/dsh-windows-gui.exe
+            src-tauri/target/release/*.exe
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/msi/*.msi

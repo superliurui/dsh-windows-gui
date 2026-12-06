@@ -68,33 +68,56 @@ async fn rpc_call(state: State<'_, AppState>, input: RpcInput) -> Result<RpcOutp
     }
 }
 
-/// 自动从 WSL 提取 DSH URL 并连接（无需手动复制 token）
-#[command]
-async fn auto_connect_wsl(state: State<'_, AppState>) -> Result<ConnectOutput, String> {
-    // 1. 保活 WSL 实例（防止 WSL 回收导致 dsh web 消失）
+/// 在 WSL 中启动 DSH Web 并提取带 ?token= 的 URL。
+///
+/// 自带逻辑，无需 WSL 内预装任何脚本：通过 `wsl.exe bash -c` 执行内联命令——
+/// 若 DSH 未运行则后台启动之，然后轮询 DSH 日志，输出第一条含 token 的完整 URL。
+fn fetch_wsl_dsh_url(distro: &str, port: u16) -> Result<String, String> {
+    // 保活 WSL 实例，防止 dsh web 随 WSL 回收而消失（与 .bat 一致）
     let _ = Command::new("wsl.exe")
-        .args(["-d", WSL_DISTRO, "-e", "sleep", "inf"])
+        .args(["-d", distro, "-e", "sleep", "inf"])
         .spawn();
 
-    // 2. 调用 WSL 脚本提取带 token 的完整 URL
+    // 内联 bash 脚本：启动 DSH（若未运行）+ 轮询日志提取 URL
+    let inline = format!(
+        "LOG=/tmp/dsh-web-gui.log; PORT={port}; \
+         if ! pgrep -f 'dsh --profile web' >/dev/null 2>&1; then \
+           nohup dsh --profile web --port $PORT --no-open > $LOG 2>&1 & \
+         fi; \
+         for i in $(seq 1 30); do \
+           URL=$(grep -oE 'https?://[^[:space:]]+\\?token=[^[:space:]]+' $LOG 2>/dev/null | head -1); \
+           if [ -n \"$URL\" ]; then echo \"$URL\"; exit 0; fi; sleep 1; \
+         done; exit 1",
+        port = port
+    );
+
     let output = Command::new("wsl.exe")
-        .args(["-d", WSL_DISTRO, "-e", "/usr/local/bin/dsh-web-url.sh"])
+        .args(["-d", distro, "-e", "bash", "-lc", &inline])
         .output()
         .map_err(|e| format!("wsl.exe 启动失败: {}", e))?;
 
     if !output.status.success() {
-        let err = String::from_utf8_lossy(&output.stderr);
-        return Err(format!("WSL 脚本执行失败: {}", err));
+        let err = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(if err.is_empty() {
+            "WSL 未能返回 DSH URL（30 秒内未就绪，请确认 DSH 已安装且端口可用）".to_string()
+        } else {
+            format!("WSL 执行失败: {}", err)
+        });
     }
 
     let url = String::from_utf8_lossy(&output.stdout).trim().to_string();
     if url.is_empty() {
-        return Err(
-            "WSL 未返回 DSH URL，请先在 WSL 中运行 /usr/local/bin/dsh-web-url.sh".to_string(),
-        );
+        return Err("WSL 未返回 DSH URL".to_string());
     }
+    Ok(url)
+}
 
-    // 3. 在 Tauri 内部建立连接（自动带 Cookie 认证）
+/// 自动启动/连接 WSL 中的 DSH（无需手动复制 token）
+#[command]
+async fn auto_connect_wsl(state: State<'_, AppState>) -> Result<ConnectOutput, String> {
+    let url = fetch_wsl_dsh_url(WSL_DISTRO, WSL_PORT)?;
+
+    // 在 Tauri 内部建立连接（自动带 Cookie 认证）
     let mut dsh = state.dsh.lock().await;
     dsh.connect(&url).await?;
 
