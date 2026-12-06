@@ -21,7 +21,8 @@ fn fetch_wsl_dsh_url(distro: &str, port: u16) -> Result<String, String> {
         .spawn();
 
     let start = format!(
-        "if ! pgrep -f 'dsh --profile web' >/dev/null 2>&1; then          nohup dsh --profile web --port {port} --no-open >/tmp/dsh-gui-start.log 2>&1 & fi",
+        "if ! pgrep -f 'dsh --profile web' >/dev/null 2>&1; then \
+         nohup dsh --profile web --port {port} --no-open >/tmp/dsh-gui-start.log 2>&1 & fi",
         port = port
     );
     let _ = Command::new("wsl.exe")
@@ -84,4 +85,3 @@ fn restart_dsh(app: tauri::AppHandle) -> Result<(), String> {
     });
     Ok(())
 }
-
