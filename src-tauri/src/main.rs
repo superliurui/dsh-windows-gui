@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::env;
 use std::process::Command;
 use tauri::{AppHandle, Manager, RunEvent};
 
@@ -90,15 +91,30 @@ fn restart_dsh(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 fn main() {
+    // 获取命令行参数：若传入 URL（来自 BAT），直接使用；否则自动获取
+    let args: Vec<String> = env::args().collect();
+    let cli_url = if args.len() > 1 { Some(args[1].clone()) } else { None };
+
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![restart_dsh])
-        .setup(|app| {
+        .setup(move |app| {
             let app_handle = app.handle().clone();
+            let cli_url = cli_url.clone();
             tauri::async_runtime::spawn(async move {
-                match fetch_wsl_dsh_url(WSL_DISTRO, WSL_PORT) {
-                    Ok(url) => navigate_to_dsh(&app_handle, &url),
-                    Err(e) => eprintln!("[dsh-gui] 启动时获取 DSH URL 失败: {}", e),
-                }
+                let url = match cli_url {
+                    Some(u) => {
+                        eprintln!("[dsh-gui] 使用命令行传入的 URL");
+                        u
+                    }
+                    None => match fetch_wsl_dsh_url(WSL_DISTRO, WSL_PORT) {
+                        Ok(u) => u,
+                        Err(e) => {
+                            eprintln!("[dsh-gui] 启动时获取 DSH URL 失败: {}", e);
+                            return;
+                        }
+                    },
+                };
+                navigate_to_dsh(&app_handle, &url);
             });
             Ok(())
         })
